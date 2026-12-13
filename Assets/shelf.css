@@ -1,0 +1,70 @@
+.shelf {
+    color: var(--foreground, inherit);
+    overflow-wrap: anywhere;
+    --shelf-line: var(--border, #c6cbd0);
+    --shelf-soft: var(--muted, #edf2f5);
+    --shelf-accent: var(--primary, #165e69);
+}
+.shelf-library { max-width: 49rem; margin: 1.5rem auto 5rem; }
+.shelf :is(form,h1,h2,label,input,textarea,button) { margin: 0; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.shelf :is(input,textarea) { width: 100%; display: block; }
+.shelf input[type=hidden] { display: none; }
+.shelf :is(input,button) { min-height: 2.5rem; }
+.shelf .shelf-line { display: flex; gap: .65rem; align-items: center; flex-wrap: wrap; }
+.shelf-line > * { min-width: 0; }
+.shelf .shelf-between, .shelf .shelf-heading { justify-content: space-between; }
+.shelf h1 { font-size: 1.65rem; font-weight: 650; }
+.shelf h2 { font-size: 1.2rem; line-height: 1.4; font-weight: 620; }
+.shelf :is(h1 .fa,.shelf-source .fa,.shelf-open .fa) { color: var(--shelf-accent); }
+.shelf .shelf-external .fa, .shelf-source .fa { font-size: .72em; }
+.shelf :is(small,.shelf-source) { color: var(--muted-foreground, inherit); font-size: .875rem; }
+.shelf .shelf-source { flex: 1 1 9rem; }
+.shelf summary { cursor: pointer; font-weight: 600; padding: .6rem 0; }
+.shelf-project a { display: block; padding: .45rem; }
+.shelf .shelf-new { margin: .85rem 0; border: 1px solid var(--shelf-line); border-radius: var(--radius,.6rem); }
+.shelf-new > summary { padding: .8rem 1rem; color: var(--shelf-accent); }
+.shelf-new [role=alert] { padding: 0 1rem; color: var(--destructive, #9c3425); }
+.shelf .shelf-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 1rem; padding: .75rem 1rem 1rem; }
+.shelf-form label { display: block; font-weight: 550; }
+.shelf-form label small { font-weight: 400; }
+.shelf-form :is(input,textarea) { margin-top: .35rem; }
+.shelf .shelf-form textarea { min-height: 4rem; height: 5rem; resize: vertical; }
+.shelf :is(button,summary,input,textarea,a) { scroll-margin-block: 5rem; }
+.shelf-form .shelf-span { grid-column: 1 / -1; }
+.shelf .shelf-search { margin: 1rem 0; flex-wrap: nowrap; }
+.shelf .shelf-search input { flex: 1; }
+.shelf .shelf-filters { gap: .35rem; margin: .6rem 0 1rem; }
+.shelf-filters a, .shelf a.shelf-tag { display: inline-block; border-radius: 2rem; padding: .56rem .9rem; text-decoration: none; }
+.shelf-filters a[aria-current=page] { background: var(--shelf-accent); color: var(--primary-foreground, white); }
+.shelf .shelf-entry, .shelf-task {
+    border: 1px solid var(--shelf-line);
+    background: var(--card, Canvas);
+    color: var(--card-foreground, CanvasText);
+    border-radius: var(--radius, .65rem);
+    margin: .8rem 0;
+    padding: .9rem 1.1rem;
+    scroll-margin-top: 6rem;
+}
+.shelf .shelf-entry:target { border-color: var(--shelf-accent); }
+.shelf-entry h2 { margin: .4rem 0; }
+.shelf a.shelf-external { color: inherit; font-weight: 650; text-decoration: none; }
+.shelf a:hover { text-decoration: underline; }
+.shelf-notes { white-space: pre-wrap; margin: .5rem 0; line-height: 1.5; }
+.shelf .shelf-meta { margin: .8rem 0 .25rem; }
+.shelf a.shelf-tag { background: var(--shelf-soft); color: var(--foreground, #21353b); padding: .38rem .72rem; font-size: .88rem; }
+.shelf .shelf-edit > summary { color: var(--muted-foreground, inherit); font-size: .9rem; width: fit-content; }
+.shelf-edit .shelf-form { padding-inline: 0; }
+.shelf-delete summary { color: var(--destructive, #9c3425); }
+.shelf-empty { padding: 2rem 0; text-align: center; }
+.shelf-task .shelf-open { margin-right: auto; font-weight: 650; }
+.shelf-task .shelf-new { margin: .5rem 0 0; }
+.shelf-task .shelf-reference { padding-top: .6rem; }
+.shelf-reference form { margin-left: auto; }
+@media (max-width: 540px) {
+    .shelf-library { margin: 1rem .45rem 5rem; }
+    .shelf .shelf-entry, .shelf-task { padding: .75rem; }
+    .shelf .shelf-line { gap: .45rem; }
+    .shelf .shelf-form { grid-template-columns: minmax(0,1fr); gap: .7rem; padding: .6rem .8rem 1rem; }
+    .shelf :is(input,textarea) { font-size: 1rem; }
+    .shelf .shelf-filters a { padding-inline: .7rem; }
+}

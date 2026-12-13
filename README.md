@@ -1,0 +1,40 @@
+# Shelf
+
+Keep project references close to the work. Save a link once, attach it to several tasks and track what you still want to read.
+
+## Install
+
+Put this folder in `plugins/Shelf` on Kanboard 1.2.47 or newer with PHP 8.4 or newer. Open Kanboard to create the tables in SQLite, MariaDB/MySQL or PostgreSQL. No build or external service is needed.
+
+Open **Shelf** from the account menu on stock Kanboard. Harbor 2.8 adds an app launcher. Switchboard 1.4 adds a palette command and searches saved links across your active projects. Both integrations are optional.
+
+## Save and find a link
+
+1. Open a task or choose a project in Shelf. Expand **Add a link**, paste an HTTP or HTTPS address, enter the title and choose **Save link**. Notes and comma-separated tags are optional.
+2. From another task, use **Choose saved link**, search, then **Attach**. **Detach** removes only that task's reference. The library shows each linked task.
+3. Type part of a title, URL, tag or note. Select a tag to narrow the results. **Unread** and **Read** filter your own queue. Opening a destination leaves it unread until you choose **Mark read**.
+4. In Switchboard, search for the link and select the result to see its notes and task backlinks. Select the title in Shelf to open the destination in a new tab.
+
+URLs can contain up to 2,048 bytes. Use ASCII host names and percent-encode non-ASCII URL characters. Login details in URLs are rejected. Titles allow 200 characters, notes 4,000 and tags 40 each within a 600-character input. Tags are stored in lowercase. Saving the same URL in one project keeps the original metadata and adds any new task reference. Scheme and host are case-insensitive. Path, query, fragment and explicit port differences are preserved. Edit the title, notes or tags in place. Save a new link for a different destination.
+
+## Visibility and lifecycle
+
+Active users with a direct or group role in an active project can see its bookmarks. This applies to administrators too. Viewers and custom roles may change only their own reading status. Standard members and project managers may add and edit shared metadata and attach or detach references. Only project managers can delete bookmarks. A stale edit or deletion requires reloading the entry.
+
+The server never requests the destination. Shelf stores the supplied URL and notes in the project database as plain text. Everyone with access to the project can read them. Avoid private sharing tokens or confidential material in URLs and notes. Only the current user's read flags are exposed.
+
+Deleting a user removes their flags. Removing a membership hides the library from that user unless they retain another role. Moving a task hides its references across project boundaries. Deleting a task removes its references and leaves the links. Deleting the project removes the links, flags and references. Removing the plugin folder leaves the database tables in place.
+
+## Data for agents
+
+Use a personal API token with a user or agent account. The application-wide token is refused. There are no write procedures.
+
+| Method | Parameters | Returned per link | Excluded |
+|---|---|---|---|
+| `getProjectBookmarks` | Required `project_id`. Optional `query` (200 characters), `tag` (exact), `state` (all, unread or read), `offset` (nonnegative integer) | `id`, `title`, `url`, `notes`, `tags` (array), `read` (boolean), `tasks` (array of id and title) | Other projects, other readers' flags, user identities, credentials and storage internals |
+
+Results are newest first, up to 30 at a time. Increase offset by 30 for the next page. Search matches literal substrings and uses the local database. Large collections may take longer to scan.
+
+## Tests
+
+In the plugin harness, run `testing/run-plugin-tests.sh Shelf`, then `testing/run-realdb-tests.sh Shelf mariadb` and `testing/run-realdb-tests.sh Shelf postgres`. The browser scenario is in the harness at `scripts/e2e/shelf/run.mjs`.

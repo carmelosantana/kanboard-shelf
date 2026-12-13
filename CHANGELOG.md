@@ -1,0 +1,8 @@
+# Changelog
+
+## 0.1.0
+
+- Save project bookmarks with titles, notes and tags from Shelf or a task.
+- Filter by tag or reading status, search as you type and keep a personal queue.
+- Attach existing links to tasks and follow references back from Switchboard.
+- Read the same project library through a personal Kanboard API token.
