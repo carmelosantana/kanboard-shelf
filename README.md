@@ -4,7 +4,7 @@ Keep project references close to the work. Save a link once, attach it to severa
 
 ## Install
 
-Put this folder in `plugins/Shelf` on Kanboard 1.2.47 or newer with PHP 8.4 or newer. Open Kanboard to create the tables in SQLite, MariaDB/MySQL or PostgreSQL. No build or external service is needed.
+Put this folder in `plugins/Shelf` on Kanboard 1.2.47 or newer with PHP 8.4 or newer. Open Kanboard to create the tables in SQLite, MariaDB/MySQL or PostgreSQL. On MariaDB/MySQL the tables use utf8mb4, and search and tag columns use a binary collation, so matching is literal as on the other databases. No build or external service is needed.
 
 Open **Shelf** from the account menu on stock Kanboard. Harbor 2.8 adds an app launcher. Switchboard 1.4 adds a palette command and searches saved links across your active projects. Both integrations are optional.
 
@@ -15,11 +15,11 @@ Open **Shelf** from the account menu on stock Kanboard. Harbor 2.8 adds an app l
 3. Type part of a title, URL, tag or note. Select a tag to narrow the results. **Unread** and **Read** filter your own queue. Opening a destination leaves it unread until you choose **Mark read**.
 4. In Switchboard, search for the link and select the result to see its notes and task backlinks. Select the title in Shelf to open the destination in a new tab.
 
-URLs can contain up to 2,048 bytes. Use ASCII host names and percent-encode non-ASCII URL characters. Login details in URLs are rejected. Titles allow 200 characters, notes 4,000 and tags 40 each within a 600-character input. Tags are stored in lowercase. Saving the same URL in one project keeps the original metadata and adds any new task reference. Scheme and host are case-insensitive. Path, query, fragment and explicit port differences are preserved. Edit the title, notes or tags in place. Save a new link for a different destination.
+URLs can contain up to 2,048 bytes once stored. International addresses work: Shelf stores the host in its `xn--` form and percent-encodes other non-ASCII characters, so `https://de.wikipedia.org/wiki/Straße` and `.../Stra%C3%9Fe` are the same link. Converting an international host name needs the PHP intl extension; without it, enter the host in its `xn--` form. Underscores in host names are allowed. Only `http` and `https` addresses are accepted. Login details, spaces and control characters are rejected. Titles allow 200 characters, notes 4,000 and tags 40 each within a 600-character input. Tags are stored in lowercase. Saving the same URL in one project keeps the original metadata and adds any new task reference. Scheme and host are case-insensitive. Path, query, fragment and explicit port differences are preserved. Edit the title, notes or tags in place. Save a new link for a different destination. If a save or edit is rejected, the form shows again with your text and a note on each field to fix. After a save or edit Shelf returns to the same filters and page. If the entry is not listed there, it opens on its own and **All links** brings back your filters. Detach in **Browse all references** stays on that list. Only the task panel returns to the task.
 
 ## Visibility and lifecycle
 
-Active users with a direct or group role in an active project can see its bookmarks. This applies to administrators too. Viewers and custom roles may change only their own reading status. Standard members and project managers may add and edit shared metadata and attach or detach references. Only project managers can delete bookmarks. A stale edit or deletion requires reloading the entry.
+Active users with a direct or group role in an active project can see its bookmarks. This applies to administrators too. Viewers and custom roles may change only their own reading status. Kanboard treats a custom role as a member with task and column restrictions. Shelf has no matching restrictions, so it keeps custom roles read-only. To let someone add links, give them the Member role. Standard members and project managers may add and edit shared metadata and attach or detach references. Only project managers can delete bookmarks. If someone else saved the link after you opened it, an edit keeps your text and asks you to save again, and a deletion asks you to review the entry first. Submitting the same edit or deletion twice is not an error.
 
 The server never requests the destination. Shelf stores the supplied URL and notes in the project database as plain text. Everyone with access to the project can read them. Avoid private sharing tokens or confidential material in URLs and notes. Only the current user's read flags are exposed.
 
@@ -31,9 +31,14 @@ Use a personal API token with a user or agent account. The application-wide toke
 
 | Method | Parameters | Returned per link | Excluded |
 |---|---|---|---|
-| `getProjectBookmarks` | Required `project_id`. Optional `query` (200 characters), `tag` (exact), `state` (all, unread or read), `offset` (nonnegative integer) | `id`, `title`, `url`, `notes`, `tags` (array), `read` (boolean), `tasks` (array of id and title) | Other projects, other readers' flags, user identities, credentials and storage internals |
+| `getProjectBookmarks` | Required `project_id`. Optional `query` (200 characters), `tag` (exact), `state` (all, unread or read), `offset` (nonnegative integer) | An object: `bookmarks`, a list where each link has `id`, `title`, `url`, `notes`, `tags` (array), `read` (boolean), `tasks` (array of id and title); and `next_offset`, the offset of the next page or `null` on the last one | Other projects, other readers' flags, user identities, credentials and storage internals |
 
-Results are newest first, up to 30 at a time. Increase offset by 30 for the next page. Search matches literal substrings and uses the local database. Large collections may take longer to scan.
+Results are newest first, up to 30 at a time. Pass `next_offset` as `offset` for the next page. Search matches literal substrings and uses the local database. Large collections may take longer to scan.
+
+## Known limits
+
+- Pages are counted by offset, as in the library. A link saved or deleted while you page through can shift an entry onto the next page or show it twice.
+- A task moved to another project keeps its reference rows. Shelf hides them in both projects and shows them again if the task moves back.
 
 ## Tests
 

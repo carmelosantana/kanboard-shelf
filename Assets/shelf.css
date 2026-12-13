@@ -24,6 +24,9 @@
 .shelf .shelf-new { margin: .85rem 0; border: 1px solid var(--shelf-line); border-radius: var(--radius,.6rem); }
 .shelf-new > summary { padding: .8rem 1rem; color: var(--shelf-accent); }
 .shelf-new [role=alert] { padding: 0 1rem; color: var(--destructive, #9c3425); }
+.shelf .shelf-error { display: block; margin-top: .3rem; color: var(--destructive, #9c3425); font-weight: 500; }
+.shelf [aria-invalid=true] { border-color: var(--destructive, #9c3425); }
+.shelf button:disabled { opacity: .65; cursor: progress; }
 .shelf .shelf-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 1rem; padding: .75rem 1rem 1rem; }
 .shelf-form label { display: block; font-weight: 550; }
 .shelf-form label small { font-weight: 400; }

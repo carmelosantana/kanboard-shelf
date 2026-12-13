@@ -67,10 +67,14 @@ $offset = $filters['offset'];
                 <button class="btn" name="operation" value="detach">Detach from #<?= $filters['references'] ?></button>
             </form>
         <?php elseif ($canEdit): ?>
-            <details class="shelf-edit">
+            <?php $rejected = ($edit['id'] ?? 0) === $item['id'] ? $edit : null ?>
+            <details class="shelf-edit" <?= $rejected ? 'open' : '' ?>>
                 <summary>Edit link</summary>
                 <small><?= $e($item['url']) ?></small>
-                <?= $this->render('Shelf:form',compact('params','item')) ?>
+                <?= $this->render('Shelf:form', ['params'=>$params, 'item'=>$item] + ($rejected ? [
+                    'values'=>$rejected['values'], 'errors'=>$rejected['errors'],
+                    'revision'=>$rejected['revision'] ?? $item['revision'],
+                ] : [])) ?>
                 <?php if ($canDelete): ?>
                     <details class="shelf-delete">
                         <summary>Delete link</summary>

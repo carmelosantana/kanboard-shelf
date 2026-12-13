@@ -24,7 +24,11 @@ final class Procedure
             throw new AccessDeniedException();
         }
         $fields = array_flip(['id','title','url','notes','tags','read','tasks']);
-        return array_map(static fn (array $row) => array_intersect_key($row, $fields),
-            $links->page((int)$project_id, $query, $tag, $state, $offset));
+        $rows = $links->page((int)$project_id, $query, $tag, $state, $offset, 0, 0, $more);
+        // next_offset mirrors the library's "Older links" pager: null on the last page.
+        return [
+            'bookmarks' => array_map(static fn (array $row) => array_intersect_key($row, $fields), $rows),
+            'next_offset' => $more ? $offset + Bookmarks::PAGE_SIZE : null,
+        ];
     }
 }

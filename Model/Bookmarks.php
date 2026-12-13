@@ -34,38 +34,101 @@ final class Bookmarks extends Base
         };
     }
 
-    public static function url(string $value): ?string
+    /**
+     * Normalises a user-supplied address to the ASCII form Shelf stores and renders, or returns null.
+     *
+     * Only absolute http and https addresses without login details are accepted. International host
+     * names become their xn-- form (this needs intl) and non-ASCII bytes in the path, query and fragment
+     * are percent-encoded, so a stored address passes this check again on any server.
+     */
+    public static function url(string $value, ?string &$error = null, ?bool $intl = null): ?string
     {
+        $error = 'Enter a full address that starts with http:// or https://.';
         $url = trim($value);
-        if (strlen($url) > 2048 || str_contains($url, '\\') || !filter_var($url, FILTER_VALIDATE_URL)
-            || !preg_match('~^https?://[^/?#]+~i', $url, $match) || parse_url($url, PHP_URL_USER) !== null) {
+        if (!mb_check_encoding($url, 'UTF-8') || preg_match('/[\\\\\s\p{Cc}\p{Cf}\p{Z}]/u', $url)
+            || !preg_match('~^(https?)://([^/?#]*)(.*)$~is', $url, $part)) {
             return null;
         }
-        return strtolower($match[0]).substr($url, strlen($match[0]));
+        [, $scheme, $authority, $rest] = $part;
+        if (str_contains($authority, '@')) {
+            $error = 'Remove the login details from the address.';
+            return null;
+        }
+        if (!preg_match('/^(\[[0-9a-f:.]+\]|[^:\[\]]+)(:[0-9]{1,5})?$/iD', $authority, $part)
+            || (int)substr($part[2] ?? '', 1) > 65535) {
+            return null;
+        }
+        $host = $part[1];
+        if ($host[0] === '[') {
+            if (!filter_var(substr($host, 1, -1), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+                return null;
+            }
+        } else {
+            if (preg_match('/[^\x00-\x7F]/', $host)) {
+                if (!($intl ?? function_exists('idn_to_ascii'))) {
+                    $error = 'This server cannot convert international domain names. Enter the host in its xn-- form.';
+                    return null;
+                }
+                $host = idn_to_ascii($host, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46);
+            }
+            $label = '[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?';
+            if (!is_string($host) || strlen($host) > 253 || !preg_match("/^$label(?:\\.$label)*\\.?$/iD", $host)) {
+                return null;
+            }
+        }
+        $rest = preg_replace_callback('/[\x80-\xFF]/', static fn ($m) => sprintf('%%%02X', ord($m[0])), $rest);
+        $url = strtolower($scheme.'://'.$host).($part[2] ?? '').$rest;
+        $parsed = parse_url($url);
+        if (strlen($url) > 2048) {
+            $error = 'Addresses can be up to 2,048 bytes.';
+            return null;
+        }
+        if (!is_array($parsed) || !in_array($parsed['scheme'] ?? '', ['http', 'https'], true) || ($parsed['host'] ?? '') === ''
+            || isset($parsed['user']) || isset($parsed['pass']) || preg_match('/[^\x21-\x7E]|\\\\/', $url)) {
+            return null;
+        }
+        $error = null;
+        return $url;
     }
 
-    private function metadata(array $data, string $url): ?array
+    private function metadata(array $data, string $url, array &$errors): ?array
     {
         $title = trim($data['title'] ?? '');
         $notes = trim($data['notes'] ?? '');
         $raw = $data['tags'] ?? '';
-        if ($title === '' || mb_strlen($title) > 200 || mb_strlen($notes) > 4000 || mb_strlen($raw) > 600
-            || !mb_check_encoding([$title, $notes, $raw]) || str_contains($title.$notes.$raw, "\0")) {
+        if (!mb_check_encoding([$title, $notes, $raw]) || str_contains($title.$notes.$raw, "\0")) {
+            $errors['form'] = 'Remove the unsupported characters and try again.';
             return null;
+        }
+        if ($title === '' || mb_strlen($title) > 200) {
+            $errors['title'] = 'Enter a title of up to 200 characters.';
+        }
+        if (mb_strlen($notes) > 4000) {
+            $errors['notes'] = 'Notes can be up to 4,000 characters.';
         }
         $tags = [];
         foreach (explode(',', mb_strtolower($raw)) as $tag) {
             $tag = trim($tag);
             if (mb_strlen($tag) > 40 || preg_match('/[\r\n]/', $tag)) {
-                return null;
+                $tags = null;
+                break;
             }
             if ($tag !== '' && !in_array($tag, $tags, true)) {
                 $tags[] = $tag;
             }
         }
+        if ($tags === null || mb_strlen($raw) > 600) {
+            $errors['tags'] = 'Each tag can be up to 40 characters, with 600 characters in total.';
+        }
+        if ($errors) {
+            return null;
+        }
         // Comma boundaries let the exact-tag filter distinguish "art" and "cart".
         $list = ','.implode(',', $tags).',';
-        return [$title, $notes, $list, mb_strtolower(implode("\n", [$title, $url, $notes, $list]))];
+        // Search the readable address too, so "straße" finds .../Stra%C3%9Fe.
+        $decoded = mb_scrub(rawurldecode($url), 'UTF-8');
+        $text = [$title, $url, ...($decoded !== $url ? [$decoded] : []), $notes, $list];
+        return [$title, $notes, $list, mb_strtolower(implode("\n", $text))];
     }
 
     private function run(string $sql, array $args): PDOStatement
@@ -90,11 +153,19 @@ final class Bookmarks extends Base
         return $this->db->table('tasks')->columns('id','title')->eq('id',$task)->eq('project_id',$project)->findOne() ?: [];
     }
 
-    public function save(int $project, array $data, int $task = 0, bool &$duplicate = false): int
+    public function save(int $project, array $data, int $task = 0, bool &$duplicate = false, array &$errors = []): int
     {
-        $url = self::url($data['url'] ?? '');
-        if (!$this->allowed($project, 'save') || !$url || !($fields = $this->metadata($data, $url))
-            || ($task && !$this->task($project, $task))) {
+        $errors = [];
+        if (!$this->allowed($project, 'save') || ($task && !$this->task($project, $task))) {
+            $errors['form'] = 'You cannot add links here.';
+            return 0;
+        }
+        $url = self::url($data['url'] ?? '', $error);
+        if (!$url) {
+            $errors['url'] = $error;
+        }
+        $fields = $this->metadata($data, (string)$url, $errors);
+        if (!$url || !$fields) {
             return 0;
         }
         $hash = hash('sha256', $url);
@@ -124,16 +195,25 @@ final class Bookmarks extends Base
         $this->insertOnce('INSERT INTO shelf_tasks (link_id,task_id) VALUES (?,?)', [$id,$task], 'link_id');
     }
 
-    public function change(int $project, int $id, string $action, int $task = 0, int $revision = 0, array $data = []): bool
+    public function change(int $project, int $id, string $action, int $task = 0, int $revision = 0, array $data = [],
+        array &$errors = []): bool
     {
+        $errors = [];
         if (!$this->allowed($project, $action)) {
             return false;
         }
-        $url = $this->run('SELECT url FROM shelf_links WHERE id=? AND project_id=?', [$id,$project])->fetchColumn();
-        if (!$url) {
+        $row = $this->run('SELECT url,title,notes,tags,revision FROM shelf_links WHERE id=? AND project_id=?', [$id,$project])
+            ->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            // A repeated delete finds nothing left to remove.
+            if ($action === 'delete') {
+                return true;
+            }
+            $errors['missing'] = 'This link was deleted.';
             return false;
         }
         $user = (int)$this->userSession->getId();
+        $stale = 'Someone changed this link after you opened it. The entry shows the saved version.';
         switch ($action) {
             case 'read':
                 $this->insertOnce('INSERT INTO shelf_reads (link_id,user_id) VALUES (?,?)', [$id,$user], 'link_id');
@@ -153,12 +233,27 @@ final class Bookmarks extends Base
                 }
                 return true;
             case 'edit':
-                $fields = $this->metadata($data, $url);
-                return $fields && $this->run('UPDATE shelf_links SET title=?, notes=?, tags=?, search_text=?, revision=revision+1
-                    WHERE id=? AND project_id=? AND revision=?', [...$fields,$id,$project,$revision])->rowCount() === 1;
+                $fields = $this->metadata($data, $row['url'], $errors);
+                if (!$fields) {
+                    return false;
+                }
+                if ($this->run('UPDATE shelf_links SET title=?, notes=?, tags=?, search_text=?, revision=revision+1
+                    WHERE id=? AND project_id=? AND revision=?', [...$fields,$id,$project,$revision])->rowCount() === 1) {
+                    return true;
+                }
+                // A repeated submit of the same form already saved this text.
+                if ((int)$row['revision'] > $revision && [$row['title'], $row['notes'], $row['tags']] === array_slice($fields, 0, 3)) {
+                    return true;
+                }
+                $errors['stale'] = $stale.' Your text is in the form. Save again to replace it.';
+                return false;
             case 'delete':
-                return $this->run('DELETE FROM shelf_links WHERE id=? AND project_id=? AND revision=?',
-                    [$id,$project,$revision])->rowCount() === 1;
+                if ($this->run('DELETE FROM shelf_links WHERE id=? AND project_id=? AND revision=?',
+                    [$id,$project,$revision])->rowCount() === 1) {
+                    return true;
+                }
+                $errors['stale'] = $stale.' Review it, then delete again.';
+                return false;
         }
         return false;
     }
