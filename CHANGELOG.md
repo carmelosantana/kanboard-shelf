@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 — Unreleased
+## 0.2.0 — 2026-12-19
 
 - Agents can list, save, edit and tag project links, attach them to tasks and mark them read over MCP with `shelf_read` and `shelf_write`. Needs McpServer 0.7.0.
 - A stored address that Shelf no longer accepts no longer hides the older links behind it.
