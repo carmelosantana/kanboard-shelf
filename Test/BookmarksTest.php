@@ -24,7 +24,7 @@ final class BookmarksTest extends Base
     {
         $meta = json_decode(file_get_contents(__DIR__.'/../plugin.json'), true);
         self::assertSame($meta['version'], (new Plugin($this->container))->getPluginVersion());
-        self::assertSame(['Harbor','Switchboard'], array_column($meta['recommends'], 'plugin'));
+        self::assertSame(['Harbor','Switchboard','McpServer'], array_column($meta['recommends'], 'plugin'));
         self::assertSame([], $meta['requires']);
     }
 

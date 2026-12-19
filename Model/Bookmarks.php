@@ -264,7 +264,7 @@ final class Bookmarks extends Base
     }
 
     public function page(int $project, string $query = '', string $tag = '', string $state = 'all',
-        int $offset = 0, int $task = 0, int $id = 0, ?bool &$more = null): array
+        int $offset = 0, int $task = 0, int $id = 0, ?bool &$more = null, int $size = self::PAGE_SIZE): array
     {
         $more = false;
         if (!$this->allowed($project) || !in_array($state, self::STATES, true) || str_contains($tag, ',')) {
@@ -294,15 +294,14 @@ final class Bookmarks extends Base
         if ($state !== 'all') {
             $sql .= $state === 'read' ? ' AND r.user_id IS NOT NULL' : ' AND r.user_id IS NULL';
         }
-        $sql .= ' ORDER BY l.id DESC LIMIT '.(self::PAGE_SIZE + 1).' OFFSET '.max(0,$offset);
+        $sql .= ' ORDER BY l.id DESC LIMIT '.($size + 1).' OFFSET '.max(0,$offset);
+        $rows = $this->run($sql, $args)->fetchAll(PDO::FETCH_ASSOC);
+        // Counted before any row is skipped, so offset plus size is always where the next page starts.
+        $more = count($rows) > $size;
         $links = [];
-        foreach ($this->run($sql, $args) as $row) {
+        foreach (array_slice($rows, 0, $size) as $row) {
             if (!self::url($row['url'])) {
                 continue;
-            }
-            if (count($links) === self::PAGE_SIZE) {
-                $more = true;
-                break;
             }
             $links[(int)$row['id']] = [
                 'id'=>(int)$row['id'], 'title'=>$row['title'], 'url'=>$row['url'], 'notes'=>$row['notes'],
